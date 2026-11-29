@@ -96,17 +96,31 @@ function render() {
   }).join("") : `<tr><td colspan="5" class="empty">Belum ada pengajuan klaim.</td></tr>`;
 }
 
+async function fetchAll(query) {
+  const pageSize = 500;
+  const rows = [];
+  let offset = 0;
+  while (true) {
+    const { data, error, count } = await query.range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    if (!data.length) return rows;
+    rows.push(...data);
+    offset += data.length;
+    if (count !== null && offset >= count) return rows;
+  }
+}
+
 async function loadData() {
   setMessage("Memuat data admin…");
   try {
     const [reportResult, claimResult] = await Promise.all([
-      client.from("lostfound_items").select("*").order("created_at", { ascending: false }),
-      client.from("lostfound_claims").select("*").order("created_at", { ascending: false })
+      fetchAll(client.from("lostfound_items").select("*", { count: "exact" })
+        .order("created_at", { ascending: false }).order("id")),
+      fetchAll(client.from("lostfound_claims").select("*", { count: "exact" })
+        .order("created_at", { ascending: false }).order("id"))
     ]);
-    if (reportResult.error) throw reportResult.error;
-    if (claimResult.error) throw claimResult.error;
-    reports = reportResult.data;
-    claims = claimResult.data;
+    reports = reportResult;
+    claims = claimResult;
     render();
     setMessage("");
   } catch (error) {

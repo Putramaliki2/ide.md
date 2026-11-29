@@ -108,9 +108,42 @@ create table if not exists public.lostfound_claims (
   claimant_id uuid not null references auth.users(id) on delete cascade,
   name text not null check (char_length(btrim(name)) between 1 and 60),
   contact text not null check (char_length(btrim(contact)) between 1 and 80),
+  item_name text,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   created_at timestamptz not null default now()
 );
+
+alter table public.lostfound_claims
+  add column if not exists item_name text;
+update public.lostfound_claims c
+  set item_name = i.name
+  from public.lostfound_items i
+  where c.item_id = i.id and c.item_name is null;
+alter table public.lostfound_claims
+  alter column item_name set not null;
+
+create or replace function public.set_claim_item_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  select i.name into new.item_name
+  from public.lostfound_items i
+  where i.id = new.item_id;
+  if new.item_name is null then
+    raise exception 'Report does not exist';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.set_claim_item_name() from public;
+drop trigger if exists set_claim_item_name_before_insert on public.lostfound_claims;
+create trigger set_claim_item_name_before_insert
+  before insert on public.lostfound_claims
+  for each row execute procedure public.set_claim_item_name();
 
 create unique index if not exists lostfound_one_pending_claim_per_item
   on public.lostfound_claims (item_id) where status = 'pending';
@@ -233,9 +266,14 @@ revoke all on function public.review_claim(uuid, text) from public;
 grant execute on function public.review_claim(uuid, text) to authenticated;
 
 create or replace view public.lostfound_public as
-  select id, type, name, category, location, date, description, status, created_at, photo
-  from public.lostfound_items
-  where review_status = 'verified';
+  select i.id, i.type, i.name, i.category, i.location, i.date, i.description, i.status,
+    i.created_at, i.photo,
+    exists (
+      select 1 from public.lostfound_claims c
+      where c.item_id = i.id and c.status = 'pending'
+    ) as has_pending_claim
+  from public.lostfound_items i
+  where i.review_status = 'verified';
 
 revoke all on public.lostfound_items from anon, authenticated;
 grant select, insert, delete on public.lostfound_items to authenticated;

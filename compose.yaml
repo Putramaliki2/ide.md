@@ -1,0 +1,23 @@
+services:
+  lostfound-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lostfound-web:local
+    restart: unless-stopped
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - infra-proxy
+
+networks:
+  infra-proxy:
+    external: true
+    name: infra-proxy

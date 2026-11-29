@@ -22,3 +22,15 @@ Laporan publik tidak menampilkan kontak pelapor. Kontak klaim hanya tersedia bag
 Jalankan unit test dengan `node tests/unit/run-node.js`. Laporan checklist memisahkan hasil unit test dari validasi browser/database yang memerlukan project Supabase terkonfigurasi.
 
 Fitur di luar MVP: chat, peta/pelacakan lokasi, pembayaran, pencocokan AI, verifikasi KTP, notifikasi pihak ketiga, aplikasi native, dan pengiriman barang.
+
+## Struktur kode
+
+- `index.html`, `login.html`, dan `admin.html` adalah halaman aplikasi utama; Supabase dipanggil langsung dari browser.
+- `assets/lostfound-domain.js` memuat aturan domain yang tidak bergantung pada DOM atau Supabase, seperti validasi, pencarian, dan kelayakan klaim.
+- `supabase-config.js` menyimpan konfigurasi publik untuk koneksi frontend. Kunci rahasia server tidak boleh diletakkan di sini.
+- `database/supabase-schema.sql` mendefinisikan tabel, RLS, fungsi moderasi, dan view publik. Otorisasi penting tetap ditegakkan di database, bukan hanya di UI.
+- `tests/unit/` menguji aturan domain yang sama di Node.js dan browser.
+- `HowToRun.md` menjelaskan konfigurasi dan alur menjalankan aplikasi; `checklist_mvp.md` mencatat status fitur dan bukti pengujian.
+- `config/`, `templates/`, `admin/`, `pengguna/`, serta `database/schema.sql` adalah sisa prototipe PHP/MySQL. Bagian tersebut terpisah dari alur aplikasi Supabase yang aktif.
+
+Struktur ini dipilih agar antarmuka statis mudah dijalankan tanpa proses build, aturan bisnis dapat diuji terpisah dari layanan eksternal, dan kontrol akses tetap berada di database. Pemisahan prototipe lama juga mencegah konfigurasi PHP/MySQL disalahartikan sebagai bagian dari aplikasi aktif.

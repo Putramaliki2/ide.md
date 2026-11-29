@@ -45,7 +45,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   <a class="brand" href="index.html">← Lost &amp; Found</a>
   <h1 id="title">Masuk ke akun</h1>
   <p class="hint" id="hint">Masuk untuk membuat laporan dan mengajukan klaim barang.</p>
-  <form id="authForm" novalidate>
+  <form id="authForm">
     <label>Email<input type="email" name="email" autocomplete="email" required></label>
     <label>Kata sandi<input type="password" name="password" autocomplete="current-password" minlength="6" required></label>
     <p class="error" id="error" role="alert" aria-live="polite"></p>
@@ -76,7 +76,9 @@ function updateMode() {
   $("#hint").textContent = signup ? "Daftar untuk membuat laporan dan mengajukan klaim barang." : "Masuk untuk membuat laporan dan mengajukan klaim barang.";
   $("#submit").textContent = signup ? "Daftar" : "Masuk";
   $("#toggle").textContent = signup ? "Sudah punya akun?" : "Buat akun";
-  $('[name="password"]').autocomplete = signup ? "new-password" : "current-password";
+  const passwordInput = $('[name="password"]');
+  passwordInput.autocomplete = signup ? "new-password" : "current-password";
+  passwordInput.minLength = signup ? 6 : 0;
 }
 
 $("#toggle").onclick = () => {
@@ -87,21 +89,24 @@ $("#toggle").onclick = () => {
 
 $("#authForm").onsubmit = async (event) => {
   event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
   if (!client) {
     setError("Login belum tersedia. Admin perlu menghubungkan project Supabase.");
     return;
   }
   const email = event.target.elements.email.value.trim();
   const password = event.target.elements.password.value;
+  const requestMode = mode;
   $("#submit").disabled = true;
+  $("#toggle").disabled = true;
   setError("");
   try {
-    const result = mode === "login"
+    const result = requestMode === "login"
       ? await client.auth.signInWithPassword({ email, password })
       : await client.auth.signUp({ email, password });
     if (result.error) {
       setError(result.error.message);
-    } else if (mode === "signup" && !result.data.session) {
+    } else if (requestMode === "signup" && !result.data.session) {
       setError("Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.");
     } else {
       location.replace("index.html");
@@ -110,6 +115,7 @@ $("#authForm").onsubmit = async (event) => {
     setError(`Gagal menghubungi Supabase: ${error?.message || String(error)}`);
   } finally {
     $("#submit").disabled = false;
+    $("#toggle").disabled = false;
   }
 };
 

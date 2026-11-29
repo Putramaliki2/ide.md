@@ -34,7 +34,7 @@
   }
 
   function canClaim(item, user) {
-    return Boolean(user && item && item.status === "open" && item.userId !== user.id);
+    return Boolean(user && item && item.status === "open" && !item.hasPendingClaim && item.userId !== user.id);
   }
 
   function canDeleteReport(item, user) {
@@ -62,7 +62,30 @@
     return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
   }
 
-  const api = { validateReport, validateClaim, canClaim, canDeleteReport, reportState, filterReports };
+  function formatLocalDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function compareReportsNewestFirst(a, b) {
+    const dateOrder = String(b.date || "").localeCompare(String(a.date || ""));
+    if (dateOrder) return dateOrder;
+
+    const aCreatedAt = Date.parse(a.createdAt || "");
+    const bCreatedAt = Date.parse(b.createdAt || "");
+    if (!Number.isNaN(aCreatedAt) && !Number.isNaN(bCreatedAt) && aCreatedAt !== bCreatedAt) {
+      return bCreatedAt - aCreatedAt;
+    }
+
+    return String(b.id).localeCompare(String(a.id));
+  }
+
+  const api = {
+    validateReport, validateClaim, canClaim, canDeleteReport, reportState, filterReports,
+    formatLocalDate, compareReportsNewestFirst
+  };
   root.LostFoundDomain = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

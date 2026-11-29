@@ -1,6 +1,6 @@
 # Checklist MVP Lost & Found
 
-Status: **25/25 unit test PASSED**. Pemeriksaan HTTP dan browser lokal juga berhasil. Integrasi database/Auth real belum dapat dinyatakan lulus karena project Supabase belum dihubungkan ke konfigurasi aplikasi.
+Status: **28/28 unit test Node PASSED**. Sintaks JavaScript inline juga tervalidasi. Uji browser dan integrasi database/Auth real belum dapat dinyatakan lulus; project Supabase belum dihubungkan ke konfigurasi aplikasi.
 
 ## Fitur MVP
 
@@ -24,8 +24,8 @@ Status: **25/25 unit test PASSED**. Pemeriksaan HTTP dan browser lokal juga berh
 
 | Pengujian | Hasil |
 |---|---|
-| `node tests/unit/run-node.js` | **PASSED — 25/25** |
-| Browser `/tests/unit/index.html` | **PASSED — 25/25** |
+| `node tests/unit/run-node.js` | **PASSED — 28/28** |
+| Browser `/tests/unit/index.html` | **BELUM DIJALANKAN ulang setelah perubahan** |
 | HTTP lokal untuk halaman utama, admin, dan unit test | **PASSED — 200 OK** |
 | JavaScript inline `index.html`, `login.html`, `admin.html` | **PASSED — syntax valid** |
 | Login, persistensi database, RLS, moderasi admin, klaim end-to-end | **BELUM DIVERIFIKASI** — butuh Supabase URL/key dan akun demo |

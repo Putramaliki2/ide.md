@@ -1,0 +1,14 @@
+.git
+.vscode
+.github
+tests
+config
+database
+node_modules
+vendor
+*.php
+*.sql
+*.md
+*.log
+.env
+.env.*

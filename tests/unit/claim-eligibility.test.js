@@ -19,6 +19,10 @@
     h.falsy(domain.canClaim({ ...report, status: "done" }, { id: "user-2" }));
   });
 
+  h.test("laporan dengan klaim menunggu tidak bisa diklaim ulang", () => {
+    h.falsy(domain.canClaim({ ...report, hasPendingClaim: true }, { id: "user-2" }));
+  });
+
   h.test("laporan hilang terbuka juga dapat diklaim sebagai barang yang ditemukan", () => {
     h.truthy(domain.canClaim({ ...report, type: "lost" }, { id: "finder-1" }));
   });

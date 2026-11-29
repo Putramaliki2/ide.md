@@ -29,4 +29,16 @@
   h.test("pencarian dan tab diterapkan bersamaan", () => {
     h.deepEqual(domain.filterReports(reports, "found", "kunci").map((item) => item.id), ["2"]);
   });
+
+  h.test("laporan pada tanggal yang sama diurutkan berdasarkan waktu pembuatan terbaru", () => {
+    const sameDay = [
+      { id: "new", date: "2026-10-09", createdAt: "2026-10-09T12:00:00Z" },
+      { id: "old", date: "2026-10-09", createdAt: "2026-10-09T10:00:00Z" }
+    ];
+    h.deepEqual(sameDay.sort(domain.compareReportsNewestFirst).map((item) => item.id), ["new", "old"]);
+  });
+
+  h.test("tanggal default memakai tanggal kalender lokal", () => {
+    h.equal(domain.formatLocalDate(new Date(2026, 9, 9)), "2026-10-09");
+  });
 })(TestHarness, LostFoundDomain);
