@@ -21,6 +21,10 @@ Laporan publik tidak menampilkan kontak pelapor. Kontak klaim hanya tersedia bag
 
 Jalankan unit test dengan `node tests/unit/run-node.js`. Laporan checklist memisahkan hasil unit test dari validasi browser/database yang memerlukan project Supabase terkonfigurasi.
 
+## Hosting
+
+Situs statis dideploy otomatis ke GitHub Pages setiap ada push ke branch `main`. URL-nya `https://putramaliki2.github.io/ide.md/`. Agar login, laporan, dan fitur lain terhubung ke database, isi repository variables `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di **Settings → Secrets and variables → Actions → Variables**. Gunakan publishable/anon key saja, bukan `service_role`.
+
 Fitur di luar MVP: chat, peta/pelacakan lokasi, pembayaran, pencocokan AI, verifikasi KTP, notifikasi pihak ketiga, aplikasi native, dan pengiriman barang.
 
 ## Struktur kode
