@@ -1,85 +1,128 @@
-# How to Run — Lost & Found
+# Menjalankan dan deploy Lost & Found
 
 ## Persyaratan
 
-- Browser modern dengan JavaScript aktif.
-- Project Supabase dengan Authentication dan PostgreSQL.
-- Python 3 (server web lokal) atau ekstensi VS Code Live Server.
-- Node.js 18+ (hanya untuk unit test).
+- Docker Engine dan Docker Compose v2.
+- MySQL 8.4 eksternal yang sudah berjalan di jaringan Docker `infra-database`.
+- Jaringan Docker external `infra-proxy` dan `infra-database`.
+- User database khusus `lostfound_app` dengan akses ke `lost_found`; jangan gunakan `root`.
 
-> **Catatan konfigurasi:** Aplikasi utama menggunakan Supabase dan tidak memuat konfigurasi PHP/MySQL lama. Jika konfigurasi PHP tersebut dipakai untuk modul terpisah, `config/database.example.php` mewajibkan `DB_HOST`, `DB_NAME`, `DB_USER`, dan `DB_PASS` dari environment, serta menolak user database `root`. Simpan kredensial hanya di environment/server secret store; jangan commit `config/database.php` atau password.
+## Migrasi database
 
-## 1. Siapkan Supabase
+Schema di `database/schema.sql` hanya membuat tabel/index jika belum ada dan tidak menghapus atau mengubah tabel lama. Ambil backup database sebelum migrasi, lalu jalankan dari VPS:
 
-1. Buat project Supabase, lalu buka **SQL Editor**.
-2. Jalankan seluruh isi [`database/supabase-schema.sql`](./database/supabase-schema.sql). Skrip menyiapkan profil/peran, laporan, klaim, fungsi admin, RLS, tampilan publik, dan Realtime. Skrip ini juga memigrasikan laporan lama menjadi terverifikasi.
-3. Pada **Authentication → Providers → Email**, aktifkan penyedia Email. Tentukan apakah konfirmasi email diperlukan untuk demo.
-4. Pada **Project Settings → API**, salin **Project URL** dan **publishable key** (atau anon key lama) ke [`supabase-config.js`](./supabase-config.js):
+Pastikan `.env` sudah dibuat dari `.env.example` dan berisi password user khusus. Dari VPS:
 
-   ```js
-   window.SUPABASE_CONFIG = {
-     url: "https://PROJECT_REF.supabase.co",
-     anonKey: "SUPABASE_PUBLISHABLE_OR_ANON_KEY"
-   };
-   ```
-
-   Publishable/anon key memang digunakan oleh browser. Jangan masukkan `service_role` key atau kredensial admin database ke file frontend.
-
-5. Buat akun untuk demo melalui `login.html?mode=signup`, lalu konfirmasi email jika fitur tersebut aktif.
-6. Promosikan akun admin melalui SQL Editor, mengganti alamat email berikut:
-
-   ```sql
-   update public.profiles
-   set role = 'admin'
-   where user_id in (
-     select id from auth.users where email = 'admin@example.com'
-   );
-   ```
-
-   Pastikan hasil query menunjukkan satu baris berubah. Buat juga akun pengguna biasa untuk memperagakan pengiriman laporan dan klaim.
-
-## 2. Jalankan aplikasi
-
-Dari direktori root repository, jalankan:
-
-```powershell
-python -m http.server 8000
+```bash
+cd /home/malik/apps/lostfound
+set -a
+. ./.env
+set +a
+docker run --rm -i --network infra-database -e MYSQL_PWD="$DB_PASS" mysql:8.4 \
+  mysql --host=infra-mysql --user="$DB_USER" "$DB_NAME" < database/schema.sql
 ```
 
-Buka `http://localhost:8000/`. Alternatifnya, buka folder proyek di VS Code dan jalankan **Live Server**. Jangan membuka halaman menggunakan URL `file://`.
+Jalankan ulang aman untuk tabel yang sudah dibuat. Tabel prototipe lama `laporan` tidak disentuh. Data dan akun yang hanya ada di Supabase belum diekspor; ekspor/impor laporan memerlukan akses ke project lama. Password Supabase tidak dipindahkan, jadi pengguna perlu mendaftar ulang dan akun admin perlu dipromosikan kembali.
 
-Halaman yang tersedia:
+Promosikan akun admin yang sudah terdaftar menggunakan akun database berizin:
 
-- `http://localhost:8000/` — daftar laporan, pencarian, filter, formulir laporan, dan dashboard pengguna.
-- `http://localhost:8000/login.html` — masuk/pendaftaran.
-- `http://localhost:8000/admin.html` — moderasi laporan dan pengajuan klaim (khusus admin).
-- `http://localhost:8000/tests/unit/` — hasil unit test di browser.
+```sql
+UPDATE profiles SET role = 'admin' WHERE email = 'admin@example.com';
+```
 
-## 3. Jalankan unit test
+## Konfigurasi dan deploy di VPS
 
-```powershell
+Pastikan checkout repo berada di `/home/malik/apps/lostfound` dan jaringan eksternal sudah tersedia. Jangan buat ulang MySQL, volumes, atau jaringan global.
+
+```bash
+cd /home/malik/apps/lostfound
+git status --short
+git pull --ff-only
+if [ ! -f .env ]; then cp .env.example .env; fi
+chmod 600 .env
+nano .env
+```
+
+Periksa status repo terlebih dahulu dan jangan pull jika ada perubahan lokal yang belum disimpan. Perintah ini tidak menimpa `.env` yang sudah ada. Isi `DB_PASS` dengan password user khusus yang sudah ada. Jika password memiliki karakter khusus seperti `$`, kutip nilainya dengan single quotes dalam `.env`. Nilai contoh lainnya:
+
+```dotenv
+DB_HOST=infra-mysql
+DB_PORT=3306
+DB_NAME=lost_found
+DB_USER=lostfound_app
+DB_PASS=<password-user-lostfound_app>
+```
+
+Build dan jalankan hanya dua service aplikasi:
+
+```bash
+docker compose build lostfound-api lostfound-web
+docker compose up -d lostfound-api lostfound-web
+docker compose ps
+docker compose logs --tail=100 lostfound-api lostfound-web
+```
+
+Konfigurasi Nginx global tetap dikelola reverse proxy yang sudah ada. Pastikan route/host `lost.ikeda.cloud` di proxy yang ada meneruskan ke service `lostfound-web` pada port `8080` melalui `infra-proxy`; file Compose ini tidak memublikasikan port ke host.
+
+## Verifikasi
+
+```bash
+docker inspect infra-mysql --format '{{json .NetworkSettings.Networks}}'
+docker network inspect infra-proxy
+docker network inspect infra-database
+docker compose ps
+docker compose exec lostfound-api php -r 'new PDO("mysql:host=".getenv("DB_HOST").";port=".getenv("DB_PORT").";dbname=".getenv("DB_NAME"), getenv("DB_USER"), getenv("DB_PASS")); echo "DB OK\n";'
+curl -fsS https://lost.ikeda.cloud/healthz
+curl -fsS https://lost.ikeda.cloud/api/me
 node tests/unit/run-node.js
+php tests/api/unit.php
 ```
 
-Perintah harus berakhir dengan exit code `0` dan seluruh test berstatus `LULUS`. Test browser yang sama dapat dibuka melalui halaman `/tests/unit/`.
+Endpoint API memakai cookie sesi HttpOnly/SameSite dan token CSRF. Endpoint mutasi tanpa `X-CSRF-Token` harus merespons `403`; `/api/admin/items` tanpa login merespons `401`, dan login non-admin merespons `403`.
 
-## 4. Alur demo end-to-end
+## Pengujian API lengkap
 
-Gunakan dua sesi browser (atau satu jendela biasa dan satu jendela privat) agar akun admin dan pengguna tetap terpisah.
+Gunakan staging/database `lost_found_test` terpisah dan akun admin khusus sebelum menerima trafik. Integration runner membuat akun pengguna tes, laporan dan klaim; ia menghapus laporan tes setelah selesai, tetapi profil pengguna tes tetap tersimpan. Jangan jalankan pada `lost_found` produksi.
 
-1. Masuk sebagai pengguna biasa, buat laporan barang hilang atau temuan, dan pastikan status awal **Menunggu**.
-2. Masuk sebagai admin di sesi lain; buka `admin.html` dan verifikasi laporan tersebut.
-3. Kembali ke sesi pengguna; pastikan laporan muncul di daftar publik dan cari/filter laporan.
-4. Dari akun pengguna lain, ajukan klaim pada laporan terverifikasi.
-5. Pada dashboard pengguna, pastikan klaim berstatus **Menunggu**. Pada dashboard pemilik laporan, pastikan detail pemohon hanya tampak bagi pemilik.
-6. Sebagai admin, setujui klaim dan pastikan laporan menjadi **Sudah kembali**. Ulangi dengan penolakan bila demo mencakup kedua hasil.
-7. Tunjukkan validasi form (misalnya nama kosong), pencarian tanpa hasil, tampilan kosong, serta pesan error/loading bila koneksi Supabase dimatikan sementara.
+Siapkan database `lost_found_test` secara terpisah dengan schema yang sama, lalu jalankan API sementara pada loopback saja (jangan memakai database produksi):
 
-## Pemecahan masalah
+```bash
+docker compose run --rm --no-deps \
+  -p 127.0.0.1:8080:8080 \
+  -e DB_NAME=lost_found_test \
+  lostfound-api \
+  php -S 0.0.0.0:8080 -t /var/www/app/public /var/www/app/public/api/index.php
+```
 
-- **Supabase belum dikonfigurasi**: periksa URL dan publishable/anon key di `supabase-config.js`.
-- **Tidak dapat masuk/mendaftar**: periksa Email provider, konfirmasi email, dan log Authentication di Supabase.
-- **Tabel/policy/function tidak ditemukan**: jalankan ulang seluruh `database/supabase-schema.sql` di SQL Editor.
-- **Akses admin ditolak**: periksa `profiles.role` untuk akun tersebut; nilai yang benar adalah `admin`.
-- **Tidak muncul laporan baru**: laporan harus disetujui admin sebelum tampil pada daftar publik.
-- **Port 8000 digunakan**: pilih port lain, misalnya `python -m http.server 8080`, lalu gunakan URL dengan port tersebut.
+Jalankan runner dari terminal kedua:
+
+```bash
+API_TEST_DATABASE=lost_found_test \
+API_BASE_URL=http://127.0.0.1:8080 \
+API_TEST_ADMIN_EMAIL=admin-test@example.test \
+API_TEST_ADMIN_PASSWORD='<password-akun-admin-tes>' \
+node tests/api/integration.mjs
+```
+
+Tes otomatis menguji koneksi API/database, register/login/logout, listing, CSRF, ownership saat menghapus, claim, verifikasi/penolakan laporan, keputusan approve/reject klaim, dan penolakan akses admin. Jalankan juga tes unit `php tests/api/unit.php` dan `node tests/unit/run-node.js`.
+
+## Troubleshooting
+
+- **API 502 / upstream unavailable:** periksa status dan log `lostfound-api`; keduanya harus berada di `infra-proxy`.
+- **API 500 / database gagal:** pastikan `infra-mysql` tetap berjalan dan terhubung ke `infra-database`, cek `.env`, serta verifikasi `lostfound_app` dapat mengakses `lost_found`.
+- **Service unhealthy:** `lostfound-api` healthcheck melakukan koneksi MySQL; periksa DNS container `infra-mysql:3306` dan kredensial.
+- **Cookie tidak tersimpan di HTTPS:** pastikan reverse proxy mengirim `X-Forwarded-Proto: https`.
+- **Admin ditolak:** periksa `profiles.role`; hanya nilai `admin` yang memiliki akses moderasi.
+- **Foto ditolak:** gambar dikompres browser; payload JPEG/PNG/WebP harus di bawah batas API 450 KB.
+
+## Rollback
+
+Schema bersifat additive; rollback kode tidak memerlukan penghapusan tabel/data. Catat commit aktif sebelum deploy. Jika rilis bermasalah, buat revert commit untuk perubahan rilis tersebut lalu rebuild dan jalankan kembali dua service:
+
+```bash
+git revert <commit-rilis>
+docker compose build lostfound-api lostfound-web
+docker compose up -d lostfound-api lostfound-web
+```
+
+Jangan gunakan `DROP TABLE`, menghapus volume, atau recreate `infra-mysql`. Migrasi schema/data balik manual hanya setelah backup dan review terpisah.

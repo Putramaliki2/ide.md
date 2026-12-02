@@ -47,7 +47,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   <p class="hint" id="hint">Masuk untuk membuat laporan dan mengajukan klaim barang.</p>
   <form id="authForm">
     <label>Email<input type="email" name="email" autocomplete="email" required></label>
-    <label>Kata sandi<input type="password" name="password" autocomplete="current-password" minlength="6" required></label>
+    <label>Kata sandi<input type="password" name="password" autocomplete="current-password" minlength="8" maxlength="72" required></label>
     <p class="error" id="error" role="alert" aria-live="polite"></p>
     <div class="actions">
       <button class="primary" type="submit" id="submit">Masuk</button>
@@ -56,79 +56,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   </form>
   <p class="back">Hanya ingin melihat laporan? <a href="index.html">Lanjut tanpa masuk</a></p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase-config.js"></script>
-<script>
-const $ = (selector) => document.querySelector(selector);
-const config = window.SUPABASE_CONFIG || {};
-const client = window.supabase && config.url && config.anonKey
-  ? window.supabase.createClient(config.url, config.anonKey)
-  : null;
-let mode = new URLSearchParams(location.search).get("mode") === "signup" ? "signup" : "login";
-
-function setError(message) {
-  $("#error").textContent = message || "";
-}
-
-function updateMode() {
-  const signup = mode === "signup";
-  $("#title").textContent = signup ? "Buat akun" : "Masuk ke akun";
-  $("#hint").textContent = signup ? "Daftar untuk membuat laporan dan mengajukan klaim barang." : "Masuk untuk membuat laporan dan mengajukan klaim barang.";
-  $("#submit").textContent = signup ? "Daftar" : "Masuk";
-  $("#toggle").textContent = signup ? "Sudah punya akun?" : "Buat akun";
-  const passwordInput = $('[name="password"]');
-  passwordInput.autocomplete = signup ? "new-password" : "current-password";
-  passwordInput.minLength = signup ? 6 : 0;
-}
-
-$("#toggle").onclick = () => {
-  mode = mode === "login" ? "signup" : "login";
-  setError("");
-  updateMode();
-};
-
-$("#authForm").onsubmit = async (event) => {
-  event.preventDefault();
-  if (!event.currentTarget.reportValidity()) return;
-  if (!client) {
-    setError("Login belum tersedia. Admin perlu menghubungkan project Supabase.");
-    return;
-  }
-  const email = event.target.elements.email.value.trim();
-  const password = event.target.elements.password.value;
-  const requestMode = mode;
-  $("#submit").disabled = true;
-  $("#toggle").disabled = true;
-  setError("");
-  try {
-    const result = requestMode === "login"
-      ? await client.auth.signInWithPassword({ email, password })
-      : await client.auth.signUp({ email, password });
-    if (result.error) {
-      setError(result.error.message);
-    } else if (requestMode === "signup" && !result.data.session) {
-      setError("Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.");
-    } else {
-      location.replace("index.html");
-    }
-  } catch (error) {
-    setError(`Gagal menghubungi Supabase: ${error?.message || String(error)}`);
-  } finally {
-    $("#submit").disabled = false;
-    $("#toggle").disabled = false;
-  }
-};
-
-updateMode();
-if (!client) {
-  setError("Login belum tersedia. Admin perlu menghubungkan project Supabase.");
-  $("#submit").disabled = true;
-} else {
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) setError(`Gagal memeriksa sesi: ${error.message}`);
-    else if (data.session) location.replace("index.html");
-  }).catch((error) => setError(`Gagal memeriksa sesi: ${error?.message || String(error)}`));
-}
-</script>
+<script src="./assets/api-client.js"></script>
+<script src="./assets/login-app.js" defer></script>
 </body>
 </html>
